@@ -1,1 +1,9 @@
 config.lua
+venv/
+.venv/
+__pycache__/
+.aihub/
+.env
+*.pem
+*.key
+.claude/settings.local.json

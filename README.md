@@ -49,3 +49,11 @@ M.books_db_id = "YOUR_BOOKS_DB_ID"
 M.reading_list_db_id = "YOUR_READING_LIST_DB_ID"
 
 return M
+```
+
+## How this repo works
+
+- `AGENTS.md`: the rules for coding agents (`CLAUDE.md` points to it).
+- `docs/`: what the project is (`PRODUCT.md`), the plan (`ROADMAP.md`), past choices (`DECISIONS.md`) and where things stand (`chats/NEXT.md`).
+- `TODO.md`: small open tasks, most important first.
+- `scripts/checks.sh`: run it before every commit. There are no tests yet: it only proves that each Lua file parses.

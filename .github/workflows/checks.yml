@@ -1,0 +1,45 @@
+name: checks
+on:
+  push:
+    # A note or a decision changes nothing the checks test. A later pattern wins, so README.md still runs
+    # them (a test may read it). Mark a check as required only if it runs on every push: see docs/CI.md.
+    paths: ["**", "!docs/**", "!**/*.md", "README.md"]
+  # By hand, for a run GitHub left queued: gh workflow run checks --ref <branch>
+  workflow_dispatch:
+permissions:
+  contents: read
+# A newer push to the same branch stops the older run: its result no longer matters.
+concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  checks:
+    # With the repo variable CHECKS_ON=gitlab, skipped: GitLab runs these checks on every push (docs/CI.md, "GitLab").
+    if: vars.CHECKS_ON != 'gitlab'
+    # The repo variable RUNNER picks a self-hosted runner on your own machine, which counts no minutes
+    # (docs/CI.md, "A runner on your own machine"). Without it, GitHub's machines.
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      # Only the tools this repo uses, found by their files.
+      - if: hashFiles('package.json') != ''
+        uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - if: hashFiles('pnpm-lock.yaml') != ''
+        run: corepack enable
+      - if: hashFiles('requirements.txt', 'pyproject.toml') != ''
+        uses: actions/setup-python@v7
+        with: { python-version: "3.14" }
+      # A venv of this run's own (checks.sh finds it), so packages from an older run on your own machine don't stay.
+      - if: hashFiles('requirements.txt', 'pyproject.toml') != ''
+        run: python -m venv .venv
+      - if: hashFiles('settings.gradle*') != ''
+        uses: actions/setup-java@v5
+        with: { distribution: zulu, java-version: 17 }
+      # Caches Gradle's downloads. With no gradlew it also installs Gradle: change 8.11.1 to the project's version.
+      - if: hashFiles('settings.gradle*') != ''
+        uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "${{ hashFiles('gradlew') == '' && '8.11.1' || 'wrapper' }}" }
+      - run: scripts/checks.sh --install
+      # The slow checks (browser tests, say), unless GitLab runs them (repo variable SLOW_ON=gitlab, docs/CI.md).
+      - if: vars.SLOW_ON != 'gitlab' && hashFiles('scripts/slow-checks.sh') != ''
+        run: scripts/slow-checks.sh
