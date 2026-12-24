@@ -29,6 +29,9 @@ jobs:
       - if: hashFiles('requirements.txt', 'pyproject.toml') != ''
         uses: actions/setup-python@v7
         with: { python-version: "3.14" }
+      # A venv of this run's own (checks.sh finds it), so packages from an older run on your own machine don't stay.
+      - if: hashFiles('requirements.txt', 'pyproject.toml') != ''
+        run: python -m venv .venv
       - if: hashFiles('settings.gradle*') != ''
         uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 17 }
