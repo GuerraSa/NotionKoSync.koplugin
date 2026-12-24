@@ -34,7 +34,7 @@ jobs:
         run: python -m venv .venv
       - if: hashFiles('settings.gradle*') != ''
         uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: 17 }
+        with: { distribution: zulu, java-version: 17 }
       # Caches Gradle's downloads. With no gradlew it also installs Gradle: change 8.11.1 to the project's version.
       - if: hashFiles('settings.gradle*') != ''
         uses: gradle/actions/setup-gradle@v4

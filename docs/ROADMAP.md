@@ -11,8 +11,8 @@ Phases in order. Build only what the current phase needs. Tick an item when it's
 
 ## Phase 0 — Set up (2026-12-24)
 - [x] `scripts/checks.sh` runs the project's checks (for now it only proves that each Lua file parses)
-- [ ] The ruleset on `main` (`scripts/setup-github.sh`, DECISIONS #2)
-- [ ] The `adopt-template` branch is merged
+- [x] The ruleset on `main` (`scripts/setup-github.sh`, DECISIONS #2)
+- [x] The `adopt-template` branch is merged
 
 **Done when:** the branch is merged after a review and a passing `checks` run.
 
