@@ -6,7 +6,7 @@ How a change gets checked and reaches `main` (DECISIONS #1 to #7, and #9).
 
 **This repo is public.** Its checks run on GitHub's machines. Never connect a runner on your own machine to it: anyone's pull request could run code there.
 
-**This repo:** the `checks` workflow runs on GitHub's machines, and `.gitlab-ci.yml` runs the same script on GitLab (`frk4/notionkosync.koplugin`). It is public, so it never gets a runner on the owner's PC.
+**This repo:** the `checks` workflow runs on GitHub's machines, and `.gitlab-ci.yml` runs the same script on GitLab (`frk4/NotionKoSync-koplugin`). It is public, so it never gets a runner on the owner's PC.
 
 ## What runs where
 
