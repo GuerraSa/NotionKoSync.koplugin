@@ -7,6 +7,12 @@
 #
 # Never require the `checks` job: docs-only pushes skip it, and their pull requests would wait forever.
 set -u
+for arg in "$@"; do
+  case $arg in -* | "")
+    echo "Usage: scripts/setup-github.sh [status to require]...   (it takes no options; nothing was changed)" >&2
+    exit 2 ;;
+  esac
+done
 cd "$(dirname "$0")/.." || exit 1
 py=${PYTHON:-}; [ -n "$py" ] || { python3 -c '' 2>/dev/null && py=python3 || py=python; }  # Windows' python3 stub fails -c
 repo=$(gh repo view --json nameWithOwner -q .nameWithOwner) || { echo "gh can't see this repo: push it to GitHub and sign in with gh first" >&2; exit 1; }
