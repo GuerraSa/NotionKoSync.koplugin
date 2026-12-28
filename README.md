@@ -56,4 +56,4 @@ return M
 - `AGENTS.md`: the rules for coding agents (`CLAUDE.md` points to it).
 - `docs/`: what the project is (`PRODUCT.md`), the plan (`ROADMAP.md`), past choices (`DECISIONS.md`) and where things stand (`chats/NEXT.md`).
 - `TODO.md`: small open tasks, most important first.
-- `scripts/checks.sh`: run it before every commit. There are no tests yet: it only proves that each Lua file parses.
+- `scripts/checks.sh`: run it before every commit. It checks that each Lua file parses and runs the offline tests of `notion.lua` (`tests/`). Nothing runs inside KOReader.

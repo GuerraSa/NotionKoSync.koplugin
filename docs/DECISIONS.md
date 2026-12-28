@@ -69,3 +69,8 @@ The plugin loads its key and database IDs from `config.lua`. The one in git hold
 `.gitattributes` covers only `*.sh`. The Lua files are stored with CRLF and stay that way.
 *Why:* converting them would mark every line as changed for no gain; shell scripts need LF to run.
 *Trade-off:* an editor that saves LF turns a small change into a whole-file one. Check the diff before a commit.
+
+**#14 — The Lua tests run on Fengari, through `npx`** (2026-12-28)
+`scripts/checks.sh` runs `tests/notion_test.lua` with `fengari-node-cli`, a Lua written in JavaScript. The test file has small fakes for `ssl.https`, `json` and `ltn12`, which only KOReader provides. It runs through `-e "dofile(...)"`: given the file as a script, Fengari 0.1.0 prints an error but still exits 0, so a failed test would pass.
+*Why:* it needs only Node, which the syntax check already uses, both locally and in CI. No Lua to install.
+*Trade-off:* Fengari is Lua 5.3, not LuaJIT, so a call to a library function that 5.1 lacks could pass here and fail on the device. The real JSON and network modules are not tested.
