@@ -1,6 +1,6 @@
 # Start here
 
-Last updated: 2026-12-28. **Where we are:** the plugin has been unchanged since March 2026. The project template was added on 2026-12-24, and offline tests for `notion.lua` on 2026-12-28 (DECISIONS #14); no plugin code changed.
+Last updated: 2026-12-29. **Where we are:** the plugin has been unchanged since March 2026. The project template was added on 2026-12-24, and offline tests for `notion.lua` on 2026-12-28 (DECISIONS #14); no plugin code changed.
 
 **Next:**
 
