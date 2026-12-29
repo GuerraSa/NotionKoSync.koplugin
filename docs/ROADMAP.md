@@ -17,8 +17,9 @@ Phases in order. Build only what the current phase needs. Tick an item when it's
 **Done when:** the branch is merged after a review and a passing `checks` run.
 
 ## Phase 1 — First tests
-- [ ] Tests for `notion.lua` that run off the e-reader, with a fake `ssl.https` and no network: books, sessions, progress, and which highlights are sent or skipped
-- [ ] `scripts/checks.sh` runs them, locally and on GitHub
+- [x] Tests for `notion.lua` that run off the e-reader, with a fake `ssl.https` and no network: books, sessions, progress, and which highlights are sent or skipped
+  - 2026-12-29, #4: `tests/notion_test.lua` (DECISIONS #14)
+- [x] `scripts/checks.sh` runs them, locally and on GitHub
 
 **Done when:** `scripts/checks.sh` fails if a highlight already in Notion is sent again.
 

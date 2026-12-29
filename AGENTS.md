@@ -26,7 +26,7 @@ You are helping build NotionKoSync. Goal: A KOReader plugin, written in Lua, tha
 - This repo is public. Never put real keys, database IDs, book lists or highlights in it.
 - `config.lua` in git holds placeholders only. Never commit a filled-in one.
 - Never call Notion from a test: use a fake `ssl.https`. A real sync adds rows to the owner's databases.
-- The code runs inside KOReader (LuaJIT, so Lua 5.1 syntax), with modules that exist only there. `scripts/checks.sh` only parses it: say so when you report a pass.
+- The code runs inside KOReader (LuaJIT, so Lua 5.1 syntax), with modules that exist only there. `scripts/checks.sh` parses each Lua file and runs the offline tests of `notion.lua`, with fakes for those modules; nothing runs inside KOReader: say so when you report a pass.
 - The Notion property names in `notion.lua` and the README must match. Change both together.
 - Keep the CRLF line endings of the Lua files (DECISIONS #13).
 

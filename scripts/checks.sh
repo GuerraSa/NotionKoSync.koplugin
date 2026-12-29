@@ -64,8 +64,10 @@ elif [ -f settings.gradle.kts ] || [ -f settings.gradle ]; then
 fi
 
 # Anything else goes here, as: run <name> <command...>
-# No tests yet: this only proves each file parses (KOReader runs LuaJIT, so Lua 5.1 syntax).
-for f in *.lua; do run "syntax-$f" npx --yes luaparse@0.3.1 --quiet "$f" < /dev/null; done
+# Every Lua file parses as Lua 5.1 (KOReader runs LuaJIT), then notion.lua's offline tests (DECISIONS #14).
+for f in *.lua tests/*.lua; do run "syntax-$f" npx --yes luaparse@0.3.1 --quiet "$f" < /dev/null; done
+# Through -e: given the file as a script, Fengari prints its error but still exits 0.
+run test-notion npx --yes --package=fengari-node-cli@0.1.0 fengari -e "dofile('tests/notion_test.lua')" < /dev/null
 
 if [ "$ran" -eq 0 ]; then
   if [ "$EMPTY_OK" = 1 ]; then
