@@ -5,53 +5,32 @@ A KOReader plugin that synchronizes your book highlights and reading progress di
 Unlike basic sync tools, this plugin supports a **relational database structure**, separating your permanent book library from your individual reading sessions. This allows you to track re-reads, page progress, and timestamps without cluttering your core library data.
 
 ## Features
-* **Smart Book Matching:** Automatically searches your Notion library using the book's metadata to prevent duplicate entries.
+* **Book search** uses the title or filename to find possible matches. Choose an existing book and reading session or create new ones. The plugin remembers your choices.
 * **Relational Tracking:** Links highlights to a core `Books` database while logging page progress to a specific `Reading List` session.
 * **Granular Progress Syncing:** Estimates the current page from the saved percentage and page count, rounded to the nearest page. If that isn't possible, it uses KOReader's current page when available. Sync sends known values, including zero, and tells you which fields it left unchanged.
-* **Time-Stamped Logs:** Records exactly when you last synced (with timezone support).
-* **Highlight Deduplication:** Checks existing Notion entries so you never upload the same highlight twice.
+* **Last Synced** records the sync time as UTC-08:00, but sends no time zone. In summer it can be an hour off.
+* **Sync results** count highlights sent, duplicates skipped and failed uploads. A failed progress update is shown separately. If existing highlights cannot be read, the message shows the error and no highlights are sent.
+* **Highlight sync** skips exact text matches for the same book, including repeats in the current sync. Identical passages on different pages count as one highlight.
 
 ## Notion Database Setup
 
-To use this plugin, you need two linked databases in Notion.
+Give your Notion integration access to all three required databases. Use these exact property names and types.
 
-### 1. Books Database
-This acts as your permanent library.
-* **Name** (`Title` property): The title of the book.
-
-### 2. Reading List Database
-This tracks your specific reading sessions (allowing for re-reads).
-* **Name** (`Title` property): The name of the session (e.g., "Think and Grow Rich Session").
-* **Title** (`Relation` property): Linked to your **Books Database**.
-* **Current Page** (`Number` property): Tracks your current page.
-* **Total Pages** (`Number` property): Tracks the length of the book.
-* **Last Synced** (`Date` property): Tracks when you last read. *(Tip: Set this property to "Include Time" in Notion).*
+| Database | Required properties |
+|---|---|
+| Books | `Name` (title) |
+| Reading List | `Name` (title), `Title` (relation to Books), `Current Page` and `Total Pages` (numbers), `Last Synced` (date) |
+| Highlights | `Annotation` (title), `Book` (relation to Books), `Page` (number) |
 
 Highlights sync without the `Page` number when KOReader supplies a text position instead of a page number.
 
 ## Installation
 
-1. Download or clone this repository.
+1. Download and extract the repository or clone it.
 2. Connect your e-reader via USB.
-3. Copy the `NotionSync.koplugin` folder into your KOReader plugins directory:
-   * **Kobo:** `.adds/koreader/plugins/`
-4. Create a `config.lua` file inside the `NotionSync.koplugin` folder with your Notion API details (see below).
+3. Copy the folder containing `main.lua` into KOReader's plugins directory (`.adds/koreader/plugins/` on Kobo). Name the copied folder `notionkosync.koplugin`. When you update, first save your filled-in `config.lua`, then put it back after copying. Delete an older `NotionSync.koplugin` folder: with both there, KOReader can load the old files.
+4. On the device, open the supplied `notionkosync.koplugin/config.lua`. Replace the placeholders inside the quotes with your Notion integration key (`api_key`) and the three database IDs (`books_db_id`, `reading_list_db_id`, `highlights_db_id`). Save the file. Never fill it in inside a git clone or commit it: git tracks this file, so `.gitignore` does not protect your key.
 5. Restart KOReader.
-
-## Configuration (`config.lua`)
-
-You must create a `config.lua` file inside the plugin folder. Do not commit this file to GitHub if your repository is public!
-
-```lua
-local M = {}
-
-M.api_key = "secret_YOUR_NOTION_INTEGRATION_KEY"
-M.highlights_db_id = "YOUR_HIGHLIGHTS_DB_ID" -- (Optional: If you use a 3rd DB for highlights)
-M.books_db_id = "YOUR_BOOKS_DB_ID"
-M.reading_list_db_id = "YOUR_READING_LIST_DB_ID"
-
-return M
-```
 
 ## How this repo works
 

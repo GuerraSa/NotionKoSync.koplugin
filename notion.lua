@@ -102,7 +102,8 @@ function M.update_progress(api_key, log_id, current_page, total_pages)
             ["Last Synced"] = { date = { start = time_str } }
         } 
     }
-    request("PATCH", "https://api.notion.com/v1/pages/" .. log_id, payload, api_key)
+    local _, code = request("PATCH", "https://api.notion.com/v1/pages/" .. log_id, payload, api_key)
+    return code == 200
 end
 
 local function check_array(items)
@@ -154,9 +155,9 @@ local function fetch_existing_highlights(api_key, highlights_db_id, relation_id)
 end
 
 function M.sync(annotations, api_key, highlights_db_id, relation_id)
-    local synced, skipped = 0, 0
+    local synced, skipped, failed, failed_texts = 0, 0, 0, {}
     local existing, err = fetch_existing_highlights(api_key, highlights_db_id, relation_id)
-    if not existing then return false, err end
+    if not existing then return false, err .. "\nSynced 0. Skipped 0. Failed 0" end
     for _, ann in ipairs(annotations) do
         if ann.text and ann.text ~= "" then
             local txt = string.sub(ann.text, 1, 1999)
@@ -176,12 +177,16 @@ function M.sync(annotations, api_key, highlights_db_id, relation_id)
                 local _, code = request("POST", "https://api.notion.com/v1/pages", payload, api_key)
                 if code == 200 then
                     existing[txt] = true
+                    failed_texts[txt] = nil -- the same passage again: it is in Notion now
                     synced = synced + 1
+                else
+                    failed_texts[txt] = true
                 end
             else skipped = skipped + 1 end
         end
     end
-    return true, "Synced " .. synced .. ". Skipped " .. skipped
+    for _ in pairs(failed_texts) do failed = failed + 1 end
+    return failed == 0, string.format("Synced %d. Skipped %d. Failed %d", synced, skipped, failed)
 end
 
 return M

@@ -5,10 +5,10 @@ Small open items: bugs and requests that aren't in a phase of `docs/ROADMAP.md` 
 - [x] Stop sending highlights twice for books with more than 100
   Where: notion.lua:108-120. `fetch_existing_highlights` reads only the first page of Notion's answer (100 rows at most), and returns an empty list when the request fails. Highlights past the first 100, or all of them after a failed request, look new and are added again on the next sync. Read in the code, not reproduced.
   Done when: it follows `has_more` and `next_cursor` to the end, `M.sync` sends nothing when the list can't be read, and a test with a fake `request` covers both.
-- [ ] Say so when the sync fails
+- [x] Say so when the sync fails
   Where: notion.lua:93-106 and 141-146, main.lua:153-157. The result of the progress update is thrown away, and highlights Notion refuses are not counted. With a wrong property name the reader sees "Synced 0. Skipped 0" or no hint at all.
   Done when: the last message says when the progress update failed and how many highlights failed.
-- [ ] Make the README's Notion setup match the code
+- [x] Make the README's Notion setup match the code
   Where: README.md, "Notion Database Setup". The highlights database is called optional and not described, but every sync uses it, with `Annotation` (title), `Book` (relation) and `Page` (number) (notion.lua:108-139). The README also names a `NotionSync.koplugin` folder that isn't in the repo.
   Done when: every property the code uses is in the README with its type, no other is, and the folder name is right.
 - [ ] Rename `_meta..lua` to `_meta.lua`

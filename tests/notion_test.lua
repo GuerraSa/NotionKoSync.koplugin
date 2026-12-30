@@ -137,7 +137,7 @@ end
 local annotations = { { text = "Old", page = 3 }, { text = "New", page = 12 }, { text = "", page = 13 }, { page = 14 } }
 reply(rows(row("hl-1", "Annotation", "Old")), { code = 200 })
 local _, message = notion.sync(annotations, "test-key", "highlights-db", "book-1")
-eq(message, "Synced 1. Skipped 1", "sync: message")
+eq(message, "Synced 1. Skipped 1. Failed 0", "sync: message")
 eq(#sent, 2, "sync: requests")
 asked(1, "POST", "databases/highlights-db/query", "sync: query")
 eq(sent[1].body.filter.property, "Book", "sync: filter property")
@@ -151,19 +151,19 @@ eq(sent[2].body.properties["Page"].number, 12, "sync: Page")
 -- Highlights: a second sync sends nothing
 reply(rows(row("hl-1", "Annotation", "Old"), row("hl-2", "Annotation", "New")))
 _, message = notion.sync(annotations, "test-key", "highlights-db", "book-1")
-eq(message, "Synced 0. Skipped 2", "second sync: message")
+eq(message, "Synced 0. Skipped 2. Failed 0", "second sync: message")
 eq(#sent, 1, "second sync: requests")
 
 -- Highlights: a long one is stored cut to 1999, and still recognized
 reply(rows(row("hl-1", "Annotation", string.rep("a", 1999))))
 _, message = notion.sync({ { text = string.rep("a", 2500), page = 1 } }, "test-key", "highlights-db", "book-1")
-eq(message, "Synced 0. Skipped 1", "long highlight: message")
+eq(message, "Synced 0. Skipped 1. Failed 0", "long highlight: message")
 eq(#sent, 1, "long highlight: requests")
 
 -- Highlights: one with no page is sent without Page
 reply(rows(), { code = 200 })
 _, message = notion.sync({ { text = "No page" } }, "test-key", "highlights-db", "book-1")
-eq(message, "Synced 1. Skipped 0", "no page: message")
+eq(message, "Synced 1. Skipped 0. Failed 0", "no page: message")
 eq(#sent, 2, "no page: requests")
 eq(sent[2].body.properties["Annotation"].title[1].text.content, "No page", "no page: Annotation")
 eq(sent[2].body.properties["Page"], nil, "no page: Page")
@@ -180,7 +180,7 @@ end
 reply(first, rows(row(101, "Annotation", "Later")))
 ok, message = sync({ { text = "Later" }, { text = "Item 1" } })
 eq(ok, true, "paginated sync")
-eq(message, "Synced 0. Skipped 2", "both pages")
+eq(message, "Synced 0. Skipped 2. Failed 0", "both pages")
 eq(#sent, 2, "queries only")
 asked(2, "POST", "databases/highlights-db/query", "next page")
 eq(sent[1].body.start_cursor, nil, "first cursor")
@@ -210,16 +210,21 @@ local split = row(1, "Annotation", "Two ")
 split.properties.Annotation.title[2] = { plain_text = "parts" }
 reply(rows(split))
 _, message = sync({ { text = "Two parts" } })
-eq(message, "Synced 0. Skipped 1", "split title")
+eq(message, "Synced 0. Skipped 1. Failed 0", "split title")
 
 local repeated = { { text = "Same", page = 1 }, { text = "Same", page = 2 } }
 reply(rows(), { code = 200 })
 _, message = sync(repeated)
-eq(message, "Synced 1. Skipped 1", "repeated text")
+eq(message, "Synced 1. Skipped 1. Failed 0", "repeated text")
 eq(#sent, 2, "one creation")
 reply(rows(), { code = 400 }, { code = 200 })
-_, message = sync(repeated)
-eq(message, "Synced 1. Skipped 0", "failed creation can be retried")
+ok, message = sync(repeated)
+eq(ok, true, "a retry that worked is no failure")
+eq(message, "Synced 1. Skipped 0. Failed 0", "failed creation can be retried")
+reply(rows(), { code = 400 }, { code = 400 })
+ok, message = sync(repeated)
+eq(ok, false, "failed passage reported")
+eq(message, "Synced 0. Skipped 0. Failed 1", "one passage is one failure")
 
 print("notion.lua: all offline tests passed")
 local function widget(_, value) return value end
@@ -239,6 +244,25 @@ package.loaded.notion = notion
 local settings = {}
 package.loaded["frontend/docsettings"] = { open = function() return settings end }
 local plugin = dofile("main.lua")
+
+local function checkResult(expected, ...)
+    reply(...)
+    local items = { { text = "Old" }, { text = "New" }, { text = "More" } }
+    plugin:executeFinalSync(package.loaded.config, notion, "book-1", "log-1", items, 2, 10)
+    eq(shown.text, expected, "final sync message")
+    eq(#answers, 0, "all expected requests made")
+end
+
+local success, failure = { code = 200 }, { code = 400 }
+local old = rows(row("hl-1", "Annotation", "Old"))
+checkResult("Synced 2. Skipped 1. Failed 0", success, old, success, success)
+checkResult("Synced 1. Skipped 1. Failed 1", success, old, failure, success)
+checkResult("Progress update failed.\nSynced 2. Skipped 1. Failed 0", failure, old, success, success)
+checkResult("Progress update failed.\nSynced 0. Skipped 0. Failed 3",
+    { offline = true }, rows(), failure, failure, failure)
+checkResult("Progress update failed.\nHighlight fetch failed (Code 400)\nSynced 0. Skipped 0. Failed 0",
+    failure, failure)
+checkResult("Could not read existing highlights\nSynced 0. Skipped 0. Failed 0", success, success)
 
 local function checkPages(name, percent, total, paging, expected, choice)
     settings.readSetting = function(_, key)
@@ -281,7 +305,7 @@ local function checkPages(name, percent, total, paging, expected, choice)
     end
     checkField("Current Page", expected)
     checkField("Total Pages", total)
-    eq(shown.text:match("^Synced 1. Skipped 0") ~= nil, true, name)
+    eq(shown.text:match("^Synced 1. Skipped 0. Failed 0") ~= nil, true, name)
 end
 
 checkPages("unknown current", nil, 100, {}, nil)
