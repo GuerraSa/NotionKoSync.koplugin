@@ -1,6 +1,6 @@
 local _ = require("gettext")
 return {
-    name = "NotionKoSync",
+    name = "notionkosync",
     fullname = _("Notion KoReader Sync"),
     description = _([[Sync annotations with Notion.]])
 }

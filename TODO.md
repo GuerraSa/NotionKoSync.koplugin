@@ -11,7 +11,7 @@ Small open items: bugs and requests that aren't in a phase of `docs/ROADMAP.md` 
 - [x] Make the README's Notion setup match the code
   Where: README.md, "Notion Database Setup". The highlights database is called optional and not described, but every sync uses it, with `Annotation` (title), `Book` (relation) and `Page` (number) (notion.lua:108-139). The README also names a `NotionSync.koplugin` folder that isn't in the repo.
   Done when: every property the code uses is in the README with its type, no other is, and the folder name is right.
-- [ ] Rename `_meta..lua` to `_meta.lua`
+- [x] Rename `_meta..lua` to `_meta.lua`
   Where: _meta..lua (two dots). KOReader looks for `_meta.lua` in a plugin's folder, so this file is never read and the plugin's full name and description aren't used. Its `name` (`NotionKoSync`) also differs from the one in main.lua:9 (`notionkosync`), which starts to matter once the file is read. Nothing in this repo loads the file by its present name. Not tried on a device.
   Done when: the file is `_meta.lua`, both names are `notionkosync`, and `scripts/checks.sh` passes.
 - [ ] Send the sync time with its time zone
