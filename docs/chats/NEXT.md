@@ -5,7 +5,7 @@ Highlight sync now checks every result page and skips repeated text within a syn
 
 **Next:**
 
-1. Do the next unchecked `TODO.md` item and match the README setup to the Notion properties in use.
+1. The open items in `TODO.md`.
 
 How we got here, newest first: `docs/chats/history.md`, and each chat's report in `docs/chats/`.
 
