@@ -28,7 +28,7 @@ Highlights sync without the `Page` number when KOReader supplies a text position
 
 1. Download and extract the repository or clone it.
 2. Connect your e-reader via USB.
-3. Copy the folder containing `main.lua` into KOReader's plugins directory (`.adds/koreader/plugins/` on Kobo). Name the copied folder `notionkosync.koplugin`.
+3. Copy the folder containing `main.lua` into KOReader's plugins directory (`.adds/koreader/plugins/` on Kobo). Name the copied folder `notionkosync.koplugin`. If you have an older `NotionSync.koplugin` folder there, copy your keys out of its `config.lua` and delete it: KOReader would load the old files instead.
 4. On the device, open the supplied `notionkosync.koplugin/config.lua`. Replace the placeholders inside the quotes with your Notion integration key (`api_key`) and the three database IDs (`books_db_id`, `reading_list_db_id`, `highlights_db_id`). Save the file and keep the filled-in copy private.
 5. Restart KOReader.
 
