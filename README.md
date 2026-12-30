@@ -9,6 +9,7 @@ Unlike basic sync tools, this plugin supports a **relational database structure*
 * **Relational Tracking:** Links highlights to a core `Books` database while logging page progress to a specific `Reading List` session.
 * **Granular Progress Syncing:** Estimates the current page from the saved percentage and page count, rounded to the nearest page. If that isn't possible, it uses KOReader's current page when available. Sync sends known values, including zero, and tells you which fields it left unchanged.
 * **Time-Stamped Logs:** Records exactly when you last synced (with timezone support).
+* The final message counts highlights sent, duplicates skipped and failed uploads. It flags a failed progress update separately. If existing highlights cannot be read, it shows the error and sends no highlights.
 * **Highlight Deduplication:** Checks existing Notion entries so you never upload the same highlight twice.
 
 ## Notion Database Setup

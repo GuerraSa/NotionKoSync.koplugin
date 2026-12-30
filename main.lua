@@ -145,8 +145,9 @@ function NotionSync:executeFinalSync(config, notion, b_id, l_id, annotations, cu
     local diag = string.format("Syncing: Page %s of %s", current_page or "?", total_pages or "?")
     UIManager:show(InfoMessage:new{ text = diag, timeout = 2 })
     UIManager:scheduleIn(0.5, function()
-        notion.update_progress(config.api_key, l_id, current_page, total_pages)
+        local progress_ok = notion.update_progress(config.api_key, l_id, current_page, total_pages)
         local _, result = notion.sync(annotations, config.api_key, config.highlights_db_id, b_id)
+        if not progress_ok then result = "Progress update failed.\n" .. result end
         if current_page == nil then result = result .. "\nCurrent Page unknown. Left unchanged." end
         if total_pages == nil then result = result .. "\nTotal Pages unknown. Left unchanged." end
         UIManager:show(InfoMessage:new{ text = result, timeout = 5 })
