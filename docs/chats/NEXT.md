@@ -1,16 +1,17 @@
 # Start here
 
-Last updated: 2026-12-29. **Where we are:** the plugin has been unchanged since March 2026. The project template was added on 2026-12-24, and offline tests for `notion.lua` on 2026-12-28 (DECISIONS #14); no plugin code changed.
+Last updated: 2026-12-29. **Where we are:** Page sync now preserves unknown fields and reports omissions. Offline tests cover both menus and saved links.
+Highlight sync now checks every result page and skips repeated text within a sync. Device verification is pending.
 
 **Next:**
 
-1. Do the first `TODO.md` item: books with more than 100 highlights get duplicates.
+1. Do the next unchecked `TODO.md` item and report progress updates and highlight creations that fail.
 
 How we got here, newest first: `docs/chats/history.md`, and each chat's report in `docs/chats/`.
 
 ## Waiting on the owner
 
-1. Try fixes on the e-reader before relying on them: no computer check runs the plugin inside KOReader.
+1. Check page numbers and omission warnings on the e-reader: no computer check runs the plugin inside KOReader.
 
 ## Due
 
@@ -18,6 +19,5 @@ Nothing.
 
 ## Known problems
 
-- `notion.lua` has offline tests, but `main.lua` is only parsed, so a pass doesn't prove that a sync works on the device.
 - `scripts/checks.sh` fetches its Lua parser and its Lua runner (Fengari) with `npx`, so the first run needs Node and a network connection.
-- A Notion database set up from the README has `Progress` where the code writes `Current Page`, so the page number doesn't arrive and nothing says so (`TODO.md`).
+- Saved percentages can lag behind the open book (Phase 2).

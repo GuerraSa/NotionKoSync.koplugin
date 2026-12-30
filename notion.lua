@@ -97,31 +97,66 @@ function M.update_progress(api_key, log_id, current_page, total_pages)
     
     local payload = { 
         properties = { 
-            ["Current Page"] = { number = current_page },
-            ["Total Pages"] = { number = total_pages },
+            ["Current Page"] = current_page and { number = current_page },
+            ["Total Pages"] = total_pages and { number = total_pages },
             ["Last Synced"] = { date = { start = time_str } }
         } 
     }
     request("PATCH", "https://api.notion.com/v1/pages/" .. log_id, payload, api_key)
 end
 
-local function fetch_existing_highlights(api_key, highlights_db_id, relation_id)
-    local json = require("json")
-    local existing = {}
-    local res, code = request("POST", "https://api.notion.com/v1/databases/" .. highlights_db_id .. "/query", { filter = { property = "Book", relation = { contains = relation_id } } }, api_key)
-    if code == 200 then
-        local data = json.decode(res)
-        for _, page in ipairs(data.results or {}) do
-            local p = page.properties["Annotation"]
-            if p and p.title[1] then existing[p.title[1].text.content] = true end
-        end
+local function check_array(items)
+    assert(type(items) == "table")
+    local count = 0
+    for key in pairs(items) do
+        count = count + 1
+        assert(type(key) == "number" and key >= 1 and key <= #items and key % 1 == 0)
     end
-    return existing
+    assert(count == #items)
+end
+
+local function read_highlight_page(body, existing)
+    local data = require("json").decode(body)
+    assert(type(data.has_more) == "boolean")
+    check_array(data.results)
+    for _, page in ipairs(data.results) do
+        local title = page.properties.Annotation.title
+        check_array(title)
+        local parts = {}
+        for i, piece in ipairs(title) do
+            local content = piece.plain_text or piece.text.content
+            assert(type(content) == "string")
+            parts[i] = content
+        end
+        existing[table.concat(parts)] = true
+    end
+    return data
+end
+
+local function fetch_existing_highlights(api_key, highlights_db_id, relation_id)
+    local existing, seen = {}, {}
+    local url = "https://api.notion.com/v1/databases/" .. highlights_db_id .. "/query"
+    local filter = { property = "Book", relation = { contains = relation_id } }
+    local cursor
+    while true do
+        local payload = { filter = filter, start_cursor = cursor }
+        local res, code = request("POST", url, payload, api_key)
+        if code ~= 200 then return nil, "Highlight fetch failed (Code " .. code .. ")" end
+        local ok, data = pcall(read_highlight_page, res, existing)
+        if not ok then return nil, "Could not read existing highlights" end
+        if not data.has_more then return existing end
+        cursor = data.next_cursor
+        if type(cursor) ~= "string" or not cursor:find("%S") or seen[cursor] then
+            return nil, "Invalid cursor while fetching highlights"
+        end
+        seen[cursor] = true
+    end
 end
 
 function M.sync(annotations, api_key, highlights_db_id, relation_id)
     local synced, skipped = 0, 0
-    local existing = fetch_existing_highlights(api_key, highlights_db_id, relation_id)
+    local existing, err = fetch_existing_highlights(api_key, highlights_db_id, relation_id)
+    if not existing then return false, err end
     for _, ann in ipairs(annotations) do
         if ann.text and ann.text ~= "" then
             local txt = string.sub(ann.text, 1, 1999)
@@ -134,12 +169,15 @@ function M.sync(annotations, api_key, highlights_db_id, relation_id)
                     }
                 }
                 local raw_p = ann.page or ann.pagenum or (ann.pos0 and ann.pos0.page)
-                if raw_p then 
-                    local p_num = tonumber(tostring(raw_p):match("%d+"))
-                    if p_num then payload.properties["Page"] = { number = p_num } end
+                if type(raw_p) == "string" then raw_p = tonumber(raw_p:match("^%d+$")) end
+                if type(raw_p) == "number" and raw_p >= 0 and raw_p % 1 == 0 then
+                    payload.properties["Page"] = { number = raw_p }
                 end
                 local _, code = request("POST", "https://api.notion.com/v1/pages", payload, api_key)
-                if code == 200 then synced = synced + 1 end
+                if code == 200 then
+                    existing[txt] = true
+                    synced = synced + 1
+                end
             else skipped = skipped + 1 end
         end
     end

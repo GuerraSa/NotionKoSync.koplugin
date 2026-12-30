@@ -40,17 +40,19 @@ function NotionSync:runSync()
     local ui = self.ui
     local annotations = self:extractAnnotations(doc)
     
-    -- PROGRESS LOGIC
-    local current_page = 0
-    local total_pages = doc:getPageCount() or 0
+    local total_pages = doc:getPageCount()
     local ds = docsettings:open(doc.file)
-    local percent_finished = ds:readSetting("percent_finished") or 0
+    local percent_finished = ds:readSetting("percent_finished")
     if ds.close then ds:close() end
-    if percent_finished == 0 and ui.paging then
-        percent_finished = ui.paging:getPercentFinished() or 0
+
+    local current_page
+    if percent_finished == 0 then
+        current_page = 0
+    elseif percent_finished and total_pages and total_pages > 0 then
+        current_page = math.max(1, math.floor(percent_finished * total_pages + 0.5))
+    elseif ui.paging and type(ui.paging.current_page) == "number" then
+        current_page = ui.paging.current_page
     end
-    current_page = math.floor(percent_finished * total_pages)
-    if current_page == 0 and percent_finished > 0 then current_page = 1 end
 
     local m5 = util.partialMD5(doc.file)
     local book_key = "not_book_" .. m5
@@ -84,14 +86,11 @@ function NotionSync:runSync()
 end
 
 function NotionSync:showBookMenu(config, notion, b_key, l_key, annotations, books, current_page, total_pages, search_title)
-    local cp = current_page or 0
-    local tp = total_pages or 0
-
     local items = {{ text = "➕ Create New: " .. string.sub(search_title, 1, 30), callback = function()
         local ok, id = notion.create_book(config.api_key, config.books_db_id, search_title)
         if ok then 
             G_reader_settings:saveSetting(b_key, id) 
-            self:showLogMenu(config, notion, id, l_key, annotations, cp, tp) 
+            self:showLogMenu(config, notion, id, l_key, annotations, current_page, total_pages)
         else
             UIManager:show(InfoMessage:new{ text = _("Error: " .. tostring(id)), timeout = 5 })
         end
@@ -100,7 +99,7 @@ function NotionSync:showBookMenu(config, notion, b_key, l_key, annotations, book
     for _, b in ipairs(books or {}) do
         table.insert(items, { text = "🔗 Link to: " .. b.title, callback = function()
             G_reader_settings:saveSetting(b_key, b.id) 
-            self:showLogMenu(config, notion, b.id, l_key, annotations, cp, tp)
+            self:showLogMenu(config, notion, b.id, l_key, annotations, current_page, total_pages)
         end })
     end
     
@@ -110,9 +109,6 @@ end
 function NotionSync:showLogMenu(config, notion, book_id, l_key, annotations, current_page, total_pages)
     UIManager:show(InfoMessage:new{ text = _("Step 2: Select Session"), timeout = 1 })
     
-    local cp = current_page or 0
-    local tp = total_pages or 0
-
     UIManager:scheduleIn(0.5, function()
         local ok, logs = notion.fetch_reading_logs(config.api_key, config.reading_list_db_id, book_id)
         if not ok then
@@ -128,7 +124,7 @@ function NotionSync:showLogMenu(config, notion, book_id, l_key, annotations, cur
             local ok_c, id = notion.create_reading_log(config.api_key, config.reading_list_db_id, book_id, log_title)
             if ok_c then 
                 G_reader_settings:saveSetting(l_key, id) 
-                self:executeFinalSync(config, notion, book_id, id, annotations, cp, tp) 
+                self:executeFinalSync(config, notion, book_id, id, annotations, current_page, total_pages)
             else
                 UIManager:show(InfoMessage:new{ text = _("Error: " .. tostring(id)), timeout = 5 })
             end
@@ -137,7 +133,7 @@ function NotionSync:showLogMenu(config, notion, book_id, l_key, annotations, cur
             for _, l in ipairs(logs) do
                 table.insert(items, { text = "🔗 Link to: " .. l.title, callback = function()
                     G_reader_settings:saveSetting(l_key, l.id) 
-                    self:executeFinalSync(config, notion, book_id, l.id, annotations, cp, tp)
+                    self:executeFinalSync(config, notion, book_id, l.id, annotations, current_page, total_pages)
                 end })
             end
         end
@@ -146,13 +142,13 @@ function NotionSync:showLogMenu(config, notion, book_id, l_key, annotations, cur
 end
 
 function NotionSync:executeFinalSync(config, notion, b_id, l_id, annotations, current_page, total_pages)
-    local cp = current_page or 0
-    local tp = total_pages or 0
-    local diag = string.format("Syncing: Page %d of %d", cp, tp)
+    local diag = string.format("Syncing: Page %s of %s", current_page or "?", total_pages or "?")
     UIManager:show(InfoMessage:new{ text = diag, timeout = 2 })
     UIManager:scheduleIn(0.5, function()
-        notion.update_progress(config.api_key, l_id, cp, tp)
+        notion.update_progress(config.api_key, l_id, current_page, total_pages)
         local _, result = notion.sync(annotations, config.api_key, config.highlights_db_id, b_id)
+        if current_page == nil then result = result .. "\nCurrent Page unknown. Left unchanged." end
+        if total_pages == nil then result = result .. "\nTotal Pages unknown. Left unchanged." end
         UIManager:show(InfoMessage:new{ text = result, timeout = 5 })
     end)
 end
