@@ -48,7 +48,7 @@ local function row(id, name, title)
 end
 
 local function rows(...)
-    return { code = 200, body = { results = { ... } } }
+    return { code = 200, body = { results = { ... }, has_more = false } }
 end
 
 -- Books: fetch_books
@@ -168,4 +168,140 @@ eq(#sent, 2, "no page: requests")
 eq(sent[2].body.properties["Annotation"].title[1].text.content, "No page", "no page: Annotation")
 eq(sent[2].body.properties["Page"], nil, "no page: Page")
 
+-- The matching row is beyond the first 100.
+local first = rows()
+for i = 1, 100 do
+    first.body.results[i] = row(i, "Annotation", "Item " .. i)
+end
+first.body.has_more, first.body.next_cursor = true, "more"
+local function sync(items)
+    return notion.sync(items, "test-key", "highlights-db", "book-1")
+end
+reply(first, rows(row(101, "Annotation", "Later")))
+ok, message = sync({ { text = "Later" }, { text = "Item 1" } })
+eq(ok, true, "paginated sync")
+eq(message, "Synced 0. Skipped 2", "both pages")
+eq(#sent, 2, "queries only")
+asked(2, "POST", "databases/highlights-db/query", "next page")
+eq(sent[1].body.start_cursor, nil, "first cursor")
+eq(sent[2].body.start_cursor, "more", "next cursor")
+eq(sent[2].body.filter.property, "Book", "next filter")
+eq(sent[2].body.filter.relation.contains, "book-1", "next book")
+
+local function unreadable(...)
+    reply(...)
+    local success, reason = sync({ { text = "New" } })
+    eq(success, false, "unreadable highlights")
+    eq(type(reason) == "string" and #reason > 0, true, "fetch error message")
+    eq(#sent, select("#", ...), "query count")
+    for i = 1, #sent do
+        asked(i, "POST", "databases/highlights-db/query", "no creation")
+    end
+end
+unreadable({ offline = true })
+unreadable(first, { code = 500 })
+unreadable({ code = 200, body = { has_more = false } })
+unreadable({ code = 200, body = { results = {}, has_more = true } })
+unreadable(first, first)
+unreadable({ code = 200, body = { results = { unexpected = true }, has_more = false } })
+unreadable(rows(row(1, "Wrong", "Missing annotation")))
+
+local split = row(1, "Annotation", "Two ")
+split.properties.Annotation.title[2] = { plain_text = "parts" }
+reply(rows(split))
+_, message = sync({ { text = "Two parts" } })
+eq(message, "Synced 0. Skipped 1", "split title")
+
+local repeated = { { text = "Same", page = 1 }, { text = "Same", page = 2 } }
+reply(rows(), { code = 200 })
+_, message = sync(repeated)
+eq(message, "Synced 1. Skipped 1", "repeated text")
+eq(#sent, 2, "one creation")
+reply(rows(), { code = 400 }, { code = 200 })
+_, message = sync(repeated)
+eq(message, "Synced 1. Skipped 0", "failed creation can be retried")
+
 print("notion.lua: all offline tests passed")
+local function widget(_, value) return value end
+local shown
+package.loaded["ui/widget/container/widgetcontainer"] = { extend = widget }
+package.loaded["ui/widget/menu"] = { new = widget }
+package.loaded["ui/widget/infomessage"] = { new = widget }
+package.loaded["ui/uimanager"] = {
+    show = function(_, item) shown = item end,
+    scheduleIn = function(_, delay, callback) callback() end,
+}
+package.loaded.gettext = function(text) return text end
+package.loaded.util = { partialMD5 = function() return "fake" end, trim = function(s) return s end }
+package.loaded.config = { api_key = "test-key", books_db_id = "books-db",
+    reading_list_db_id = "logs-db", highlights_db_id = "highlights-db" }
+package.loaded.notion = notion
+local settings = {}
+package.loaded["frontend/docsettings"] = { open = function() return settings end }
+local plugin = dofile("main.lua")
+
+local function checkPages(name, percent, total, paging, expected, choice)
+    settings.readSetting = function(_, key)
+        if key == "percent_finished" then return percent end
+        if key == "annotations" then return { { text = "Example" } } end
+    end
+    plugin.ui = { paging = paging, document = {
+        file = "sample.pdf", getPageCount = function() return total end,
+        getProps = function() return { title = "Sample" } end,
+    } }
+    G_reader_settings = {
+        readSetting = function(_, key)
+            if not choice then return key:match("not_book") and "book-1" or "log-1" end
+        end,
+        saveSetting = function() end,
+    }
+    local ok = { code = 200 }
+    if choice then
+        reply(rows(row("book-1", "Name", "Sample")), rows(row("log-1", "Name", "Session")), ok, rows(), ok)
+        if choice == 1 then
+            table.insert(answers, 2, { code = 200, body = { id = "book-1" } })
+            table.insert(answers, 4, { code = 200, body = { id = "log-1" } })
+        end
+    else
+        reply(ok, rows(), ok)
+    end
+    plugin:runSync()
+    if choice then
+        shown.item_table[choice].callback()
+        shown.item_table[choice].callback()
+    end
+    asked(#sent - 2, "PATCH", "pages/log-1", name)
+    local props = sent[#sent - 2].body.properties
+    eq(type(props["Last Synced"].date.start), "string", name)
+    local function checkField(field, value)
+        local property = props[field]
+        if value == nil then eq(property, nil, name .. field)
+        else eq(property.number, value, name .. field) end
+        eq(shown.text:find(field, 1, true) ~= nil, value == nil, name .. " warning " .. field)
+    end
+    checkField("Current Page", expected)
+    checkField("Total Pages", total)
+    eq(shown.text:match("^Synced 1. Skipped 0") ~= nil, true, name)
+end
+
+checkPages("unknown current", nil, 100, {}, nil)
+checkPages("unknown total", 0.5, nil, { current_page = 8 }, 8)
+checkPages("create both", nil, nil, nil, nil, 1)
+checkPages("link both", nil, nil, nil, nil, 2)
+checkPages("zero", 0, 0, { current_page = 8 }, 0)
+checkPages("round", 0.57, 100, nil, 57)
+checkPages("first page", 0.001, 100, nil, 1)
+
+local function checkHighlight(page, expected)
+    reply(rows(), { code = 200 })
+    notion.sync({ { text = "Example", page = page } }, "test-key", "highlights-db", "book-1")
+    local property = sent[2].body.properties.Page
+    if expected == nil then eq(property, nil, tostring(page))
+    else eq(property.number, expected, tostring(page)) end
+end
+checkHighlight("/body/DocFragment[12]/p[3].4", nil)
+checkHighlight(1.5, nil)
+checkHighlight("42", 42)
+checkHighlight(0, 0)
+
+print("All offline tests passed")
